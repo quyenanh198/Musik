@@ -13,7 +13,8 @@
     "build": "tsc -p tsconfig.server.json --noEmit && tsc -p tsconfig.json --noEmit && vite build",
     "start": "NODE_ENV=production tsx server/index.ts",
     "test": "vitest run",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "backup": "node scripts/backup.mjs"
   },
   "dependencies": {
     "express": "^5.2.1",

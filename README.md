@@ -9,7 +9,7 @@ Self-hosted web music player with a responsive, minimalist interface. Upload aud
 - Responsive desktop and mobile layouts with clean vector SVG iconography
 - Immersive Now Playing sheet with dynamic ambient album art backdrop illumination
 - Animated equalizer playback indicator on active tracks with progressive disclosure controls
-- Seamless audio pre-buffering that eliminates inter-track latency
+- The next track starts downloading 15 seconds before the current one ends, so the switch is quick without pulling whole files over mobile data early
 - Accent-tolerant & diacritic-insensitive search matching (e.g. Vietnamese diacritics, case-insensitive)
 - Light, dark, and system themes, English and Vietnamese (follows the browser, switchable), both remembered
 - Track uploads by button or by dropping files anywhere on the page, with live progress; audio-content validation and a 200 MB per-file limit
@@ -117,12 +117,19 @@ docker run --rm -v musik-data:/data alpine chown -R 1000:1000 /data
 
 ## Data and security
 
-- Back up the configured data folder; it contains the database and uploaded media.
+- Back up the configured data folder; it contains the database and uploaded media. The database runs in WAL mode, so while the server runs, first take a consistent snapshot of it and copy the folder after:
+
+  ```bash
+  npm run backup                                  # writes <data>/backups/musik-<time>.db
+  docker exec musik node scripts/backup.mjs       # the same inside the Docker image
+  ```
+
+  To restore, stop Musik, replace `musik.db` with the snapshot (and delete any `musik.db-wal` / `musik.db-shm`), then start it.
 - Musik validates uploaded and imported file contents instead of relying only on browser-provided MIME types; cover images are checked by their bytes too, and stored file extensions are restricted.
 - AudioExtract downloads stop after 30 seconds of silence (not 30 seconds in total, so large files finish), have a 200 MB per-file limit, and only accept relative paths inside the remote's files route.
 - Requests are validated: ids must be real ids, text fields have length limits, JSON bodies are capped at 256 KB, and malformed input is a `4xx`, never a `500`.
 - In production the client is served with a Content-Security-Policy (scripts and styles from this origin only), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` and a same-origin referrer policy.
-- The server has no built-in authentication. Keep it on a trusted network or place it behind an authenticated reverse proxy before exposing it publicly.
+- The server has no built-in authentication: anyone who reaches it can delete the library. Keep it on a trusted network or place it behind an authenticated reverse proxy before exposing it publicly. The Lazybutts deployment (`musik.lazybutts.com`) sits behind Cloudflare Access; keep that hostname in the Access application. AudioExtract pushes to Musik over the internal Docker network, not through Access.
 - Shutdown signals close the HTTP server and SQLite connection cleanly.
 
 ## API

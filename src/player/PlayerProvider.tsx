@@ -71,6 +71,8 @@ const PlayerContext = createContext<PlayerApi | null>(null);
 const PlayerTimeContext = createContext<PlayerTime>({ currentTime: 0, duration: 0 });
 
 const SAVE_INTERVAL_MS = 5000;
+/** How long before the current track ends the next one starts downloading. */
+const PRELOAD_BEFORE_END_S = 15;
 
 export function PlayerProvider({ children }: { children: ReactNode }) {
   const audio = getAudioElement();
@@ -311,26 +313,25 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     return () => audio.removeEventListener('loadedmetadata', applyPendingSeek);
   }, [audio, currentId, q.token]);
 
-  // Queue edits and repeat changes only affect preloading; they must not reset the playing element's src.
-  useEffect(() => {
-    if (currentId === null) return;
-    // Pre-buffer the next track in the queue using the dedicated preload element
-    const nextIndex = q.index + 1;
-    const nextTrack = nextIndex < q.queue.length ? q.queue[nextIndex] : q.repeat === 'all' && q.queue.length > 0 ? q.queue[0] : null;
-    if (nextTrack) {
-      const preloader = getPreloadAudioElement();
-      preloader.src = api.streamUrl(nextTrack.id);
-    }
-  }, [audio, currentId, q.token, q.index, q.queue, q.repeat]);
-
   // The 'track' sleep timer is read from a ref so the ended handler does not need re-binding when it changes.
   const sleepRef = useLatest(sleep);
+  /** Track id the preload element was last pointed at, so it is fetched once per track. */
+  const preloadedRef = useRef<number | null>(null);
 
   // Mirror audio element events into state.
   useEffect(() => {
     const onTime = () => {
       if (audio.currentTime > 0) resumePositionRef.current = audio.currentTime;
       setTime((t) => ({ ...t, currentTime: audio.currentTime }));
+      // Warm the next track only near the end: fetching it at the start would pull a whole file (up to 200 MB) over
+      // mobile data while the current one is still streaming.
+      if (!(audio.duration - audio.currentTime < PRELOAD_BEFORE_END_S)) return;
+      const { queue, index, repeat } = qRef.current;
+      const upcoming = queue[index + 1] ?? (repeat === 'all' ? queue[0] : undefined);
+      if (upcoming && preloadedRef.current !== upcoming.id) {
+        preloadedRef.current = upcoming.id;
+        getPreloadAudioElement().src = api.streamUrl(upcoming.id);
+      }
     };
     const onDuration = () => setTime((t) => ({ ...t, duration: Number.isFinite(audio.duration) ? audio.duration : 0 }));
     const onPlay = () => setPlaying(true);

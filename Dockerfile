@@ -20,6 +20,8 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=build /app/build ./build
 COPY --from=build /app/dist ./dist
+# `docker exec musik node scripts/backup.mjs`: a consistent database snapshot while running.
+COPY scripts ./scripts
 # Run as the unprivileged "node" user. A brand-new volume mounted at /data inherits this ownership; a volume created
 # by an older (root) image needs a one-time `chown -R 1000:1000` — see README, "Docker".
 RUN mkdir -p /data && chown node:node /data
