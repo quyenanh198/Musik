@@ -179,7 +179,8 @@ export function createLyricsService(db: Db, uploadDir: string, options: LyricsOp
         await new Promise((r) => setTimeout(r, Math.min(30, Number.isFinite(after) && after > 0 ? after : 5 * (attempt + 1)) * 1000));
         continue;
       }
-      if (res.status === 404) return null;
+      // 404: nothing there. 400: LRCLIB refuses the question (an hour-long mix, say), which asking again won't change.
+      if (res.status === 404 || res.status === 400) return null;
       if (!res.ok) throw new Error(`LRCLIB ${res.status}`);
       return res.json();
     }
