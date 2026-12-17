@@ -15,6 +15,9 @@ export function useDialogFocus<T extends HTMLElement>(onClose: () => void, preve
     const first = dialog.querySelector<HTMLElement>('[autofocus]') ?? dialog.querySelector<HTMLElement>(FOCUSABLE);
     requestAnimationFrame(() => first?.focus());
     const onKeyDown = (event: KeyboardEvent) => {
+      // A dialog opened inside another one (lyrics editor in the Now Playing sheet) handles its own keys; the outer
+      // one must not also close or trap focus.
+      if (event.key === 'Escape' || event.key === 'Tab') event.stopPropagation();
       if (event.key === 'Escape' && !preventCloseRef.current) {
         event.preventDefault();
         onCloseRef.current();

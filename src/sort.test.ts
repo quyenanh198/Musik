@@ -4,6 +4,7 @@ import { DEFAULT_SORT, defaultDirection, parseSort, sortTracks, type SortState }
 
 const track = (id: number, patch: Partial<Track> = {}): Track => ({
   id,
+  lyrics: null,
   title: `T${id}`,
   artist: '',
   album: '',

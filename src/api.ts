@@ -1,4 +1,4 @@
-import type { Playlist, PlaylistDetail, Track } from '../shared/types';
+import type { Lyrics, Playlist, PlaylistDetail, Track } from '../shared/types';
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init);
@@ -77,6 +77,14 @@ export const api = {
   updateTracks: (ids: number[], patch: TrackPatch) => request<Track[]>('/api/tracks', json('PATCH', { ids, patch })),
   deleteTracks: (ids: number[]) => request<{ deleted: number }>('/api/tracks/delete', json('POST', { ids })),
   streamUrl: (id: number) => `/api/tracks/${id}/stream`,
+
+  /** Stored lyrics; the server looks them up (file tags, then LRCLIB) the first time. */
+  getLyrics: (id: number) => request<Lyrics>(`/api/tracks/${id}/lyrics`),
+  /** Look the lyrics up again now, replacing what is stored (also lyrics typed by hand). */
+  searchLyrics: (id: number) => request<Lyrics>(`/api/tracks/${id}/lyrics/search`, { method: 'POST' }),
+  /** Lyrics typed or pasted by hand: LRC becomes synced lyrics, empty text means "none". */
+  saveLyrics: (id: number, text: string) => request<Lyrics>(`/api/tracks/${id}/lyrics`, json('PUT', { text })),
+  setLyricsOffset: (id: number, offsetMs: number) => request<Lyrics>(`/api/tracks/${id}/lyrics`, json('PUT', { offsetMs })),
 
   listPlaylists: () => request<Playlist[]>('/api/playlists'),
   createPlaylist: (name: string) => request<PlaylistDetail>('/api/playlists', json('POST', { name })),

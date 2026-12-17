@@ -1,5 +1,6 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import type { Playlist, Track } from '../../shared/types';
+import { suggestFromTitle } from '../../shared/titleParse';
 import { api, formatDuration, type TrackPatch } from '../api';
 import { useI18n } from '../I18nProvider';
 import { usePlayer } from '../player/PlayerProvider';
@@ -363,6 +364,11 @@ function TrackEditor({
   const dialogRef = useDialogFocus<HTMLFormElement>(onCancel, saving);
   const [error, setError] = useState<string | null>(null);
   const pick = useCoverPick();
+  // YouTube rips arrive as "Artist - Title (Official MV)"; offer the split once, while it would change something.
+  const suggestion = useMemo(() => {
+    const s = suggestFromTitle(title, artist);
+    return s && (s.title !== title || s.artist !== artist) ? s : null;
+  }, [title, artist]);
 
   const currentCover = api.coverUrl(track);
   const shownCover = pick.preview ?? (removeCover ? null : currentCover);
@@ -430,6 +436,22 @@ function TrackEditor({
               <span>{t('editor.fieldTitle')}</span>
               <input value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={300} autoFocus />
             </label>
+            {suggestion && (
+              <div className="editor__suggest editor__field--wide">
+                <span className="muted">{t('editor.suggestHint', { artist: suggestion.artist || '—', title: suggestion.title })}</span>
+                <button
+                  className="btn btn--ghost"
+                  type="button"
+                  disabled={saving}
+                  onClick={() => {
+                    setTitle(suggestion.title);
+                    if (suggestion.artist) setArtist(suggestion.artist);
+                  }}
+                >
+                  {t('editor.suggest')}
+                </button>
+              </div>
+            )}
             <label className="editor__field">
               <span>{t('editor.artist')}</span>
               <input value={artist} onChange={(e) => setArtist(e.target.value)} maxLength={300} />
@@ -446,6 +468,14 @@ function TrackEditor({
               <span>{t('editor.year')}</span>
               <input value={year} onChange={(e) => setYear(e.target.value)} inputMode="numeric" placeholder="2024" className={yearValid ? '' : 'input--bad'} />
             </label>
+            <p className="muted editor__lyrics editor__field--wide">
+              {t('editor.lyrics')}:{' '}
+              <strong>
+                {track.lyrics === 'synced' ? t('editor.lyricsSynced') : track.lyrics === 'plain' ? t('editor.lyricsPlain') : t('editor.lyricsNone')}
+              </strong>
+              {' · '}
+              {t('editor.lyricsNote')}
+            </p>
           </div>
         </div>
         {error && (

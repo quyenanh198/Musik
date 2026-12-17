@@ -11,6 +11,7 @@ import { HttpError } from '../errors.js';
 import { findDuplicate } from '../duplicates.js';
 import type { AudioExtractClient } from '../audioextract.js';
 import { isRecord, limitedText, safeExtension, toIds } from '../validation.js';
+import type { LyricsService } from '../lyrics.js';
 
 const MAX_UPLOAD_BYTES = 200 * 1024 * 1024;
 /** Renaming at the source is best effort; past this budget the remaining tracks are left alone. */
@@ -53,8 +54,21 @@ export function parseTrackPatch(raw: unknown): TrackFields {
   return fields;
 }
 
-export function tracksRouter(db: Db, uploadDir: string, audioExtract?: AudioExtractClient): Router {
+/** A metadata edit waits this long for the new lyrics lookup, then answers anyway (the lookup carries on). */
+const LYRICS_WAIT_MS = 8_000;
+
+export function tracksRouter(db: Db, uploadDir: string, audioExtract?: AudioExtractClient, lyrics?: LyricsService): Router {
   const router = Router();
+
+  /** After a title or artist change, look the lyrics up again (manual lyrics are left alone). */
+  const relookLyrics = (ids: number[], fields: TrackFields): Promise<unknown> => {
+    if (!lyrics || (fields.title === undefined && fields.artist === undefined)) return Promise.resolve();
+    const run = async () => {
+      for (const id of ids) await lyrics.search(id).catch((e) => console.warn(`lyrics: ${(e as Error).message}`));
+    };
+    const job = run();
+    return Promise.race([job, new Promise((r) => setTimeout(r, LYRICS_WAIT_MS).unref())]);
+  };
   const coverDir = coverDirOf(uploadDir);
   const selectByTitle = db.prepare(
     'SELECT id, title, duration, size FROM tracks WHERE lower(trim(title)) = lower(trim(?))',
@@ -192,6 +206,7 @@ export function tracksRouter(db: Db, uploadDir: string, audioExtract?: AudioExtr
     if (Object.keys(fields).length === 0) throw new HttpError(400, 'Nothing to update');
     applyFields(ids, fields);
     if (fields.title !== undefined) await renameAtSource(ids, fields.title);
+    void relookLyrics(ids, fields); // many tracks: carry on in the background
     const placeholders = ids.map(() => '?').join(',');
     res.json(db.prepare(`SELECT ${TRACK_COLUMNS} FROM tracks WHERE id IN (${placeholders})`).all(...ids));
   });
@@ -251,7 +266,48 @@ export function tracksRouter(db: Db, uploadDir: string, audioExtract?: AudioExtr
     const fields = parseTrackPatch(req.body);
     if (Object.keys(fields).length > 0) applyFields([current.id], fields);
     if (fields.title !== undefined && fields.title !== current.title) await renameAtSource([current.id], fields.title);
+    const changed: TrackFields = {};
+    if (fields.title !== undefined && fields.title !== current.title) changed.title = fields.title;
+    if (fields.artist !== undefined && fields.artist !== current.artist) changed.artist = fields.artist;
+    await relookLyrics([current.id], changed);
     res.json(getTrack(current.id));
+  });
+
+  // ---------- lyrics ----------
+  const needLyrics = () => {
+    if (!lyrics) throw new HttpError(404, 'Lyrics are not available');
+    return lyrics;
+  };
+
+  router.get('/:id/lyrics', async (req, res) => {
+    const track = getTrack(req.params.id);
+    res.json(await needLyrics().get(track.id));
+  });
+
+  /** Search again now; also replaces lyrics typed by hand, since the user asked. */
+  router.post('/:id/lyrics/search', async (req, res) => {
+    const track = getTrack(req.params.id);
+    res.json(await needLyrics().search(track.id, { force: true }));
+  });
+
+  /** `{ text }` sets lyrics by hand (LRC or plain; empty = none), `{ offsetMs }` shifts synced lyrics. */
+  router.put('/:id/lyrics', (req, res) => {
+    const track = getTrack(req.params.id);
+    const service = needLyrics();
+    const body = isRecord(req.body) ? req.body : {};
+    if (body.text === undefined && body.offsetMs === undefined) throw new HttpError(400, '"text" or "offsetMs" is required');
+    let result;
+    if (body.text !== undefined) {
+      if (typeof body.text !== 'string') throw new HttpError(400, '"text" must be a string');
+      if (body.text.length > 100_000) throw new HttpError(400, 'Lyrics are too long');
+      result = service.setManual(track.id, body.text);
+    }
+    if (body.offsetMs !== undefined) {
+      const ms = Number(body.offsetMs);
+      if (!Number.isFinite(ms)) throw new HttpError(400, 'Invalid offsetMs');
+      result = service.setOffset(track.id, ms);
+    }
+    res.json(result);
   });
 
   router.delete('/:id', async (req, res) => {

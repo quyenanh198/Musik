@@ -7,6 +7,7 @@ import { tracksRouter } from './routes/tracks.js';
 import { playlistsRouter } from './routes/playlists.js';
 import { importsRouter } from './routes/imports.js';
 import { createAudioExtractClient } from './audioextract.js';
+import { createLyricsService } from './lyrics.js';
 
 export interface AppOptions {
   dbPath: string;
@@ -19,6 +20,12 @@ export interface AppOptions {
   audioExtractMaxBytes?: number;
   /** How long AudioExtract may stay silent before a request or a download is given up. Default 30 s. */
   audioExtractTimeoutMs?: number;
+  /** LRCLIB server for online lyrics; online lookups are off when unset (lyrics embedded in files still work). */
+  lyricsUrl?: string;
+  /** Replaces fetch for lyrics lookups (tests). */
+  lyricsFetch?: typeof fetch;
+  /** Least time between LRCLIB requests (tests set 0). */
+  lyricsMinGapMs?: number;
 }
 
 /**
@@ -40,7 +47,7 @@ export const CONTENT_SECURITY_POLICY = [
   "frame-ancestors 'none'",
 ].join('; ');
 
-export function createApp({ dbPath, uploadDir, staticDir, audioExtractUrl, audioExtractMaxBytes, audioExtractTimeoutMs }: AppOptions) {
+export function createApp({ dbPath, uploadDir, staticDir, audioExtractUrl, audioExtractMaxBytes, audioExtractTimeoutMs, lyricsUrl, lyricsFetch, lyricsMinGapMs }: AppOptions) {
   mkdirSync(uploadDir, { recursive: true });
   const db = openDb(dbPath);
 
@@ -70,7 +77,8 @@ export function createApp({ dbPath, uploadDir, staticDir, audioExtractUrl, audio
 
   // One client for both routers: imports pull files in, tracks push renames back.
   const audioExtract = createAudioExtractClient(audioExtractUrl, { timeoutMs: audioExtractTimeoutMs });
-  app.use('/api/tracks', tracksRouter(db, uploadDir, audioExtract));
+  const lyrics = createLyricsService(db, uploadDir, { lrclibUrl: lyricsUrl ?? '', fetchImpl: lyricsFetch, minGapMs: lyricsMinGapMs });
+  app.use('/api/tracks', tracksRouter(db, uploadDir, audioExtract, lyrics));
   app.use('/api/playlists', playlistsRouter(db));
   app.use('/api/import', importsRouter(db, uploadDir, { audioExtract, maxBytes: audioExtractMaxBytes }));
   app.use('/api', (_req, res) => res.status(404).json({ error: 'Not found' }));

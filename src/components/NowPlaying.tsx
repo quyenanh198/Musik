@@ -20,6 +20,11 @@ import {
   IconSkipForward,
 } from './Icons';
 import { SeekBar } from './SeekBar';
+import { LyricsPanel } from './LyricsPanel';
+import { readStored, writeStored } from '../storage';
+
+type SheetTab = 'lyrics' | 'queue';
+const TAB_KEY = 'musik:sheetTab';
 
 interface Drag {
   from: number;
@@ -38,6 +43,11 @@ export function NowPlaying({ onClose }: { onClose: () => void }) {
   const { t } = useI18n();
   const dialogRef = useDialogFocus<HTMLDivElement>(onClose);
   const listRef = useRef<HTMLOListElement>(null);
+  const [tab, setTabState] = useState<SheetTab>(() => (readStored(TAB_KEY) === 'queue' ? 'queue' : 'lyrics'));
+  const setTab = (next: SheetTab) => {
+    setTabState(next);
+    writeStored(TAB_KEY, next);
+  };
 
   // The drag lives in a ref as well as in state: the pointer handlers read the latest value from the ref, and the
   // move is applied once, outside any state updater (an updater that called into the player ran twice under StrictMode).
@@ -194,11 +204,20 @@ export function NowPlaying({ onClose }: { onClose: () => void }) {
       </div>
 
       <div className="sheet__queue">
-        <div className="sheet__queuehead">
-          <strong>{t('now.upNext')}</strong>
-          <span className="muted">{t('common.tracks', { n: p.queue.length })}</span>
+        <div className="sheet__queuehead" role="tablist" aria-label={t('now.title')}>
+          <span className="sheet__tabs">
+            <button role="tab" aria-selected={tab === 'lyrics'} className={`sheet__tab${tab === 'lyrics' ? ' sheet__tab--on' : ''}`} onClick={() => setTab('lyrics')}>
+              {t('lyrics.tab')}
+            </button>
+            <button role="tab" aria-selected={tab === 'queue'} className={`sheet__tab${tab === 'queue' ? ' sheet__tab--on' : ''}`} onClick={() => setTab('queue')}>
+              {t('now.upNext')}
+            </button>
+          </span>
+          {tab === 'queue' && <span className="muted">{t('common.tracks', { n: p.queue.length })}</span>}
         </div>
-        {p.queue.length === 0 ? (
+        {tab === 'lyrics' ? (
+          p.current ? <LyricsPanel track={p.current} /> : <p className="muted sheet__empty">{t('player.nothingPlaying')}</p>
+        ) : p.queue.length === 0 ? (
           <p className="muted sheet__empty">{t('now.queueEmpty')}</p>
         ) : (
           <ol className="queue" ref={listRef}>

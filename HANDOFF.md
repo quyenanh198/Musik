@@ -117,3 +117,18 @@ Detailed audit documentation stored in [`AUDIT.md`](AUDIT.md).
 - **Production Build**: `vite build` cleanly transforms and bundles all assets with gzip sizing.
 
 
+
+## Synced lyrics and metadata helpers (2026-12-17, branch `feat/synced-lyrics`)
+
+| ID | Status | Work item |
+| --- | --- | --- |
+| L1 | DONE | `lyrics` table (one row per track, a miss stored as `none`, retried after 14 days). Track rows carry `lyrics: 'synced' \| 'plain' \| null`. |
+| L2 | DONE | Lookup order: lyrics embedded in the file, then LRCLIB (`LRCLIB_URL`, default `https://lrclib.net`; empty = offline). Tries the tags, a YouTube "A - B" title both ways, then free text; a loose last pass accepts a longer music-video rip when title and artist match. One request at a time, 600 ms apart, waits on 429. |
+| L3 | DONE | API: `GET /api/tracks/:id/lyrics` (looks up on first use), `POST …/lyrics/search` (look again, replaces manual), `PUT …/lyrics` with `{ text }` (LRC or plain; empty = none) or `{ offsetMs }`. |
+| L4 | DONE | Editing a track's title or artist looks the lyrics up again (single edit waits up to 8 s, bulk edit in the background); lyrics typed by hand are kept. The app toasts what was found. |
+| L5 | DONE | Now Playing has a Lyrics tab: the sung line is highlighted and kept centred, a click plays from that line, timing can be shifted ±0.5 s / ±5 s (saved per track). Plain lyrics are shown as text. |
+| L6 | DONE | Lyrics editor: paste LRC or text, "Stamp line" writes the playback time in front of the current line to sync by ear, "Find automatically". |
+| L7 | DONE | Metadata editor suggests splitting a YouTube title ("Đen - Mười Năm ft. Ngọc Linh (M/V)") into artist and title, and shows the lyrics state. |
+| L8 | DONE | Nested dialogs: `useDialogFocus` stops Escape/Tab at the innermost dialog. |
+
+Verification: `tsc` clean (client and server), `npm run lint` clean, 186 tests pass (new: `server/tests/lyrics.test.ts`, `src/lyricsHelpers.test.ts`), production build OK; checked in a browser (highlight, click-to-seek, nested Escape, split suggestion, toast). On the real library, 13 of a 25-track sample got lyrics (12 synced); most misses are covers, remixes and AI versions that LRCLIB does not have.
