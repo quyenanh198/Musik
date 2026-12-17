@@ -363,9 +363,10 @@
 }
 
 /* ---- Progressive disclosure for tracklist actions ---- */
-@media (min-width: 801px) {
+/* Only where a pointer can hover: on a touch screen (iPad, phone) the buttons must always be visible. */
+@media (min-width: 801px) and (hover: hover) {
   .tracks__actions {
-    opacity: 0.15;
+    opacity: 0.45;
     transition: opacity 160ms ease;
   }
   .tracks__row:hover .tracks__actions,
