@@ -26,6 +26,8 @@ export interface AppOptions {
   lyricsFetch?: typeof fetch;
   /** Least time between LRCLIB requests (tests set 0). */
   lyricsMinGapMs?: number;
+  /** Look lyrics up in the background for the whole library and for every track added (the server turns it on). */
+  lyricsAuto?: boolean;
 }
 
 /**
@@ -47,7 +49,7 @@ export const CONTENT_SECURITY_POLICY = [
   "frame-ancestors 'none'",
 ].join('; ');
 
-export function createApp({ dbPath, uploadDir, staticDir, audioExtractUrl, audioExtractMaxBytes, audioExtractTimeoutMs, lyricsUrl, lyricsFetch, lyricsMinGapMs }: AppOptions) {
+export function createApp({ dbPath, uploadDir, staticDir, audioExtractUrl, audioExtractMaxBytes, audioExtractTimeoutMs, lyricsUrl, lyricsFetch, lyricsMinGapMs, lyricsAuto }: AppOptions) {
   mkdirSync(uploadDir, { recursive: true });
   const db = openDb(dbPath);
 
@@ -80,7 +82,8 @@ export function createApp({ dbPath, uploadDir, staticDir, audioExtractUrl, audio
   const lyrics = createLyricsService(db, uploadDir, { lrclibUrl: lyricsUrl ?? '', fetchImpl: lyricsFetch, minGapMs: lyricsMinGapMs });
   app.use('/api/tracks', tracksRouter(db, uploadDir, audioExtract, lyrics));
   app.use('/api/playlists', playlistsRouter(db));
-  app.use('/api/import', importsRouter(db, uploadDir, { audioExtract, maxBytes: audioExtractMaxBytes }));
+  app.use('/api/import', importsRouter(db, uploadDir, { audioExtract, maxBytes: audioExtractMaxBytes, lyrics }));
+  if (lyricsAuto) lyrics.startAuto();
   app.use('/api', (_req, res) => res.status(404).json({ error: 'Not found' }));
 
   if (staticDir) {

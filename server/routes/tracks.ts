@@ -189,6 +189,7 @@ export function tracksRouter(db: Db, uploadDir: string, audioExtract?: AudioExtr
           'INSERT INTO tracks (title, artist, album, year, genre, cover, duration, mime_type, size, filename) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         )
         .run(tags.title, tags.artist, tags.album, tags.year, tags.genre, cover, tags.duration, file.mimetype, file.size, file.filename);
+      lyrics?.nudge();
       res.status(201).json(getTrack(result.lastInsertRowid as number));
     } catch (error) {
       await unlink(file.path).catch(() => {});

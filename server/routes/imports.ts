@@ -15,6 +15,7 @@ import { coverDirOf } from './tracks.js';
 import { findDuplicate } from '../duplicates.js';
 import { createAudioExtractClient, isSafeRemotePath, sourceIdOf, type AudioExtractClient, type RemoteFile } from '../audioextract.js';
 import { isRecord, limitedText, safeExtension, toId } from '../validation.js';
+import type { LyricsService } from '../lyrics.js';
 
 export interface ImportOptions {
   /** Base URL of the AudioExtract server (docker network), e.g. http://audioextract:3000. */
@@ -22,6 +23,8 @@ export interface ImportOptions {
   maxBytes?: number;
   /** Pre-built client; the URL is used when this is omitted. */
   audioExtract?: AudioExtractClient;
+  /** Told about every imported track, to look its lyrics up. */
+  lyrics?: LyricsService;
 }
 
 export const MAX_REMOTE_BYTES = 200 * 1024 * 1024;
@@ -66,7 +69,7 @@ function parseItems(body: Record<string, unknown>): ImportItem[] {
 export function importsRouter(
   db: Db,
   uploadDir: string,
-  { audioExtractUrl, maxBytes = MAX_REMOTE_BYTES, audioExtract }: ImportOptions,
+  { audioExtractUrl, maxBytes = MAX_REMOTE_BYTES, audioExtract, lyrics }: ImportOptions,
 ): Router {
   const router = Router();
   const remote = audioExtract ?? createAudioExtractClient(audioExtractUrl);
@@ -173,6 +176,7 @@ export function importsRouter(
         path.basename(dest), sourceIdOf(rel), rel,
       );
       kept = true;
+      lyrics?.nudge();
       return { kind: 'imported', track: selectOne.get(Number(result.lastInsertRowid)) as unknown as Track };
     } catch (error) {
       // An abort surfaces as a generic AbortError; the watchdog's own reason is the useful message.
