@@ -23,6 +23,15 @@ CREATE TABLE IF NOT EXISTS playlist_tracks (
   position INTEGER NOT NULL,
   PRIMARY KEY (playlist_id, track_id)
 );
+-- Lyrics per track (see lyrics.ts): one row once looked up, including "none found".
+CREATE TABLE IF NOT EXISTS lyrics (
+  track_id INTEGER PRIMARY KEY REFERENCES tracks(id) ON DELETE CASCADE,
+  synced TEXT,
+  plain TEXT,
+  source TEXT NOT NULL,
+  offset_ms INTEGER NOT NULL DEFAULT 0,
+  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
 -- The primary key only helps lookups by playlist; deleting a track cascades by track_id.
 CREATE INDEX IF NOT EXISTS playlist_tracks_track ON playlist_tracks(track_id);
 `;
@@ -60,7 +69,9 @@ export function openDb(path: string): Db {
 export const TRACK_COLUMNS = `
   id, title, artist, album, year, genre, cover, duration,
   mime_type AS mimeType, size, created_at AS createdAt,
-  source_app AS sourceApp
+  source_app AS sourceApp,
+  (SELECT CASE WHEN l.synced IS NOT NULL THEN 'synced' WHEN l.plain IS NOT NULL THEN 'plain' END
+     FROM lyrics l WHERE l.track_id = id) AS lyrics
 `;
 
 /** Index on the import source, so listing what is already imported stays cheap. */

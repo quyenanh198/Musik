@@ -5,6 +5,7 @@ import { emptyQueue, startQueue } from './queueState';
 
 const track = (id: number): Track => ({
   id,
+  lyrics: null,
   title: `T${id}`,
   artist: '',
   album: '',

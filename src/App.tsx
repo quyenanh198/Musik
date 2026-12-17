@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Playlist, Track } from '../shared/types';
+import { lyricsChanged } from './lyricsBus';
 import { api } from './api';
 import { IconPlus } from './components/Icons';
 import { Library, type LoadStatus } from './components/Library';
@@ -297,6 +298,15 @@ export function App() {
       if (cover.kind === 'set') updated = await api.uploadCover(track.id, cover.file);
       else if (cover.kind === 'remove') updated = await api.deleteCover(track.id);
       player.updateTrack(updated);
+      // A new title or artist made the server look the lyrics up again: say what it found.
+      if ((patch.title !== undefined && patch.title !== track.title) || (patch.artist !== undefined && patch.artist !== track.artist)) {
+        lyricsChanged(track.id);
+        notify(
+          updated.lyrics === 'synced' ? t('lyrics.foundSynced', { title: updated.title })
+          : updated.lyrics === 'plain' ? t('lyrics.foundPlain', { title: updated.title })
+          : t('lyrics.notFound', { title: updated.title }),
+        );
+      }
     } finally {
       refreshTracks();
     }

@@ -17,6 +17,8 @@ const app = createApp({
   uploadDir: path.join(dataDir, 'uploads'),
   staticDir: process.env.NODE_ENV === 'production' ? path.join(root, 'dist') : undefined,
   audioExtractUrl: process.env.AUDIOEXTRACT_URL || undefined,
+  // Set LRCLIB_URL= (empty) to keep lyrics lookups offline.
+  lyricsUrl: process.env.LRCLIB_URL ?? 'https://lrclib.net',
 });
 
 const onListening = () => console.log(`Musik listening on http://${host ?? 'localhost'}:${port}`);
