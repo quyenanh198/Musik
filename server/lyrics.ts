@@ -54,6 +54,8 @@ export interface LyricsOptions {
   fetchImpl?: typeof fetch;
   /** Least time between two LRCLIB requests. */
   minGapMs?: number;
+  /** How often to look again for tracks still without lyrics (old misses); 0 turns the timer off. */
+  sweepEveryMs?: number;
 }
 
 const fold = (s: string) =>
@@ -138,6 +140,11 @@ export function createLyricsService(db: Db, uploadDir: string, options: LyricsOp
       offset_ms = excluded.offset_ms, updated_at = excluded.updated_at`);
   const setOffset = db.prepare('UPDATE lyrics SET offset_ms = ? WHERE track_id = ?');
   const inflight = new Map<number, Promise<Lyrics>>();
+  // Tracks never looked up, and misses older than MISS_TTL_MS. Newest first, so just-added songs come first.
+  const selectMissing = db.prepare(`
+    SELECT t.id FROM tracks t LEFT JOIN lyrics l ON l.track_id = t.id
+    WHERE l.track_id IS NULL OR (l.source = 'none' AND l.updated_at < ?)
+    ORDER BY t.id DESC`);
 
   const toLyrics = (row: Row | undefined): Lyrics =>
     row ? { source: row.source, synced: row.synced, plain: row.plain, offsetMs: row.offset_ms } : { source: 'none', synced: null, plain: null, offsetMs: 0 };
@@ -172,7 +179,8 @@ export function createLyricsService(db: Db, uploadDir: string, options: LyricsOp
         await new Promise((r) => setTimeout(r, Math.min(30, Number.isFinite(after) && after > 0 ? after : 5 * (attempt + 1)) * 1000));
         continue;
       }
-      if (res.status === 404) return null;
+      // 404: nothing there. 400: LRCLIB refuses the question (an hour-long mix, say), which asking again won't change.
+      if (res.status === 404 || res.status === 400) return null;
       if (!res.ok) throw new Error(`LRCLIB ${res.status}`);
       return res.json();
     }
@@ -265,7 +273,62 @@ export function createLyricsService(db: Db, uploadDir: string, options: LyricsOp
     return job;
   };
 
+  // Background lookups: one pass over every track that has no answer yet. A nudge during a pass queues one more
+  // pass, so songs added meanwhile are not missed. A lookup that fails (LRCLIB down) is left for the next pass.
+  let auto = false;
+  let sweeping = false;
+  let again = false;
+  const sweep = async (): Promise<void> => {
+    if (sweeping) {
+      again = true;
+      return;
+    }
+    sweeping = true;
+    try {
+      do {
+        again = false;
+        const cutoff = new Date(Date.now() - MISS_TTL_MS).toISOString();
+        const ids = (selectMissing.all(cutoff) as { id: number }[]).map((r) => r.id);
+        let found = 0;
+        for (const id of ids) {
+          try {
+            const row = read(id);
+            if (row && (row.source !== 'none' || row.updated_at >= cutoff)) continue; // answered meanwhile
+            const got = await resolve(id);
+            if (got.synced || got.plain) found++;
+          } catch {
+            /* track deleted meanwhile, or the database closed on shutdown */
+          }
+        }
+        if (ids.length) console.log(`lyrics: looked up ${ids.length} track(s), found ${found}`);
+      } while (again);
+    } catch (error) {
+      console.warn(`lyrics: background lookup stopped: ${(error as Error).message}`);
+    } finally {
+      sweeping = false;
+    }
+  };
+
   return {
+    /**
+     * Look lyrics up in the background for every track that has none yet: now, whenever `nudge` is called (a track
+     * was added), and every `sweepEveryMs` for old misses.
+     */
+    startAuto(): void {
+      if (auto) return;
+      auto = true;
+      void sweep();
+      const every = options.sweepEveryMs ?? 6 * 3600 * 1000;
+      if (every > 0) setInterval(() => void sweep(), every).unref();
+    },
+    /** A track was added: look its lyrics up soon (only once `startAuto` ran). */
+    nudge(): void {
+      if (auto) void sweep();
+    },
+    /** Resolves once no background pass is running (tests). */
+    async idle(): Promise<void> {
+      while (sweeping) await new Promise((r) => setTimeout(r, 10));
+    },
     /** Stored lyrics; looks them up first when there are none yet or an old miss has gone stale. */
     async get(id: number): Promise<Lyrics> {
       const row = read(id);

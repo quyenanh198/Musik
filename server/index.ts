@@ -19,6 +19,7 @@ const app = createApp({
   audioExtractUrl: process.env.AUDIOEXTRACT_URL || undefined,
   // Set LRCLIB_URL= (empty) to keep lyrics lookups offline.
   lyricsUrl: process.env.LRCLIB_URL ?? 'https://lrclib.net',
+  lyricsAuto: true,
 });
 
 const onListening = () => console.log(`Musik listening on http://${host ?? 'localhost'}:${port}`);

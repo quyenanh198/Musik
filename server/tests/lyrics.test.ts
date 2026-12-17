@@ -165,3 +165,38 @@ describe('pickCandidate', () => {
     expect(pickCandidate([{ trackName: 'What is Love', duration: 200, instrumental: true }, { trackName: 'What is Love', duration: 200 }], want)).toBeNull();
   });
 });
+
+describe('background lyrics lookup', () => {
+  const waitFor = async (check: () => Promise<boolean>) => {
+    for (let i = 0; i < 200; i++) {
+      if (await check()) return;
+      await new Promise((r) => setTimeout(r, 10));
+    }
+    throw new Error('timed out');
+  };
+  const lyricsOf = async (a: ReturnType<typeof createApp>) =>
+    ((await request(a).get('/api/tracks')).body as { title: string; lyrics: string | null }[]).map((t) => t.lyrics);
+
+  it('looks lyrics up for a newly added track without anyone opening it', async () => {
+    app.locals.close();
+    app = createApp({
+      dbPath: path.join(dir, 'auto.db'), uploadDir: path.join(dir, 'up'),
+      lyricsUrl: 'http://lrclib.test', lyricsFetch: fakeFetch, lyricsMinGapMs: 0, lyricsAuto: true,
+    });
+    answer = () => ({ status: 200, body: [{ trackName: 'Mười Năm', artistName: 'Đen', duration: 2, syncedLyrics: LRC }] });
+    await addTrack('Đen - Mười Năm.wav');
+    await waitFor(async () => (await lyricsOf(app))[0] === 'synced');
+  });
+
+  it('on start, looks up the tracks already in the library that have no lyrics yet', async () => {
+    await addTrack('Đen - Mười Năm.wav'); // added while background lookup is off
+    expect(calls).toHaveLength(0);
+    app.locals.close();
+    answer = () => ({ status: 200, body: [{ trackName: 'Mười Năm', artistName: 'Đen', duration: 2, syncedLyrics: LRC }] });
+    app = createApp({
+      dbPath: path.join(dir, 't.db'), uploadDir: path.join(dir, 'up'),
+      lyricsUrl: 'http://lrclib.test', lyricsFetch: fakeFetch, lyricsMinGapMs: 0, lyricsAuto: true,
+    });
+    await waitFor(async () => (await lyricsOf(app))[0] === 'synced');
+  });
+});
