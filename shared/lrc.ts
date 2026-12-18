@@ -71,3 +71,14 @@ export function formatStamp(seconds: number): string {
   const rest = s - m * 60;
   return `[${String(m).padStart(2, '0')}:${rest.toFixed(2).padStart(5, '0')}]`;
 }
+
+/** How far into the line being sung the song is, as the next line's fade-in: 0 until 40% through, then up to 1. */
+export function approachOf(lines: LyricLine[], active: number, time: number): number {
+  const next = lines[active + 1];
+  if (!next) return 0;
+  const start = active < 0 ? Math.max(0, next.time - 4) : lines[active].time;
+  const span = next.time - start;
+  if (span <= 0) return 1;
+  const through = (time - start) / span;
+  return Math.min(1, Math.max(0, (through - 0.4) / 0.6));
+}

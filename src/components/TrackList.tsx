@@ -1,3 +1,4 @@
+import { LyricsBadge } from './LyricsBadge';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import type { Playlist, Track } from '../../shared/types';
 import { suggestFromTitle } from '../../shared/titleParse';
@@ -107,7 +108,10 @@ const TrackRow = memo(function TrackRow({ track, index, count, isCurrent, isPlay
             </div>
           )}
           <div className="tracks__text">
-            <div className="tracks__title">{track.title}</div>
+            <div className="tracks__title">
+              <span className="tracks__titletext">{track.title}</span>
+              <LyricsBadge lyrics={track.lyrics} />
+            </div>
             <div className="muted">
               {track.artist || t('common.unknownArtist')}
               {track.year ? ` · ${track.year}` : ''}
