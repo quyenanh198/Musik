@@ -12,7 +12,10 @@ export function useDialogFocus<T extends HTMLElement>(onClose: () => void, preve
     const dialog = ref.current;
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     if (!dialog) return;
-    const first = dialog.querySelector<HTMLElement>('[autofocus]') ?? dialog.querySelector<HTMLElement>(FOCUSABLE);
+    // `data-focus-self`: a dialog whose first control would otherwise light up with a focus ring on every open.
+    const first =
+      dialog.querySelector<HTMLElement>('[autofocus]') ??
+      (dialog.hasAttribute('data-focus-self') ? dialog : dialog.querySelector<HTMLElement>(FOCUSABLE));
     requestAnimationFrame(() => first?.focus());
     const onKeyDown = (event: KeyboardEvent) => {
       // A dialog opened inside another one (lyrics editor in the Now Playing sheet) handles its own keys; the outer

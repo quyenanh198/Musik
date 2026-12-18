@@ -21,6 +21,7 @@ import {
 } from './Icons';
 import { SeekBar } from './SeekBar';
 import { LyricsPanel } from './LyricsPanel';
+import { LyricsBadge } from './LyricsBadge';
 import { readStored, writeStored } from '../storage';
 
 type SheetTab = 'lyrics' | 'queue';
@@ -43,6 +44,8 @@ export function NowPlaying({ onClose }: { onClose: () => void }) {
   const { t } = useI18n();
   const dialogRef = useDialogFocus<HTMLDivElement>(onClose);
   const listRef = useRef<HTMLOListElement>(null);
+  /** Where the lyrics panel puts its buttons: in the sticky tab bar, so they never cover a line. */
+  const [toolsSlot, setToolsSlot] = useState<HTMLElement | null>(null);
   const [tab, setTabState] = useState<SheetTab>(() => (readStored(TAB_KEY) === 'queue' ? 'queue' : 'lyrics'));
   const setTab = (next: SheetTab) => {
     setTabState(next);
@@ -129,6 +132,8 @@ export function NowPlaying({ onClose }: { onClose: () => void }) {
       aria-modal="true"
       aria-label={t('now.title')}
       ref={dialogRef}
+      tabIndex={-1}
+      data-focus-self
       style={sheetDy ? { transform: `translateY(${sheetDy}px)` } : undefined}
       onPointerDown={(e) => {
         // Only a drag that starts on the sheet's own chrome counts as a dismiss swipe.
@@ -158,21 +163,26 @@ export function NowPlaying({ onClose }: { onClose: () => void }) {
       </button>
 
       <div className="sheet__body">
-        <div className="sheet__art">
-          {cover ? (
-            <img src={cover} alt="" />
-          ) : (
-            <div className="sheet__art--none" aria-hidden>
-              <IconMusic size={64} />
+        {/* A record sliding out of its sleeve; it spins while the track plays and slips back in on pause. */}
+        <div className={`vinyl${p.playing ? ' vinyl--playing' : ''}`} aria-hidden>
+          <div className="vinyl__disc">
+            <div className="vinyl__platter">
+              <div className="vinyl__label">{cover ? <img src={cover} alt="" /> : <IconMusic size={28} />}</div>
             </div>
-          )}
+          </div>
+          <div className="vinyl__sleeve">
+            {cover ? <img src={cover} alt="" /> : <IconMusic size={64} />}
+          </div>
         </div>
 
         <div className="sheet__meta">
           <h2 title={p.current?.title}>{p.current?.title ?? t('player.nothingPlaying')}</h2>
-          <p className="muted">
-            {p.current?.artist || t('common.unknownArtist')}
-            {p.current?.album ? ` · ${p.current.album}` : ''}
+          <p className="muted sheet__sub">
+            <span>
+              {p.current?.artist || t('common.unknownArtist')}
+              {p.current?.album ? ` · ${p.current.album}` : ''}
+            </span>
+            {p.current && <LyricsBadge lyrics={p.current.lyrics} />}
           </p>
         </div>
 
@@ -214,9 +224,10 @@ export function NowPlaying({ onClose }: { onClose: () => void }) {
             </button>
           </span>
           {tab === 'queue' && <span className="muted">{t('common.tracks', { n: p.queue.length })}</span>}
+          {tab === 'lyrics' && <span className="sheet__tools" ref={setToolsSlot} />}
         </div>
         {tab === 'lyrics' ? (
-          p.current ? <LyricsPanel track={p.current} /> : <p className="muted sheet__empty">{t('player.nothingPlaying')}</p>
+          p.current ? <LyricsPanel track={p.current} toolsSlot={toolsSlot} /> : <p className="muted sheet__empty">{t('player.nothingPlaying')}</p>
         ) : p.queue.length === 0 ? (
           <p className="muted sheet__empty">{t('now.queueEmpty')}</p>
         ) : (
@@ -241,7 +252,10 @@ export function NowPlaying({ onClose }: { onClose: () => void }) {
                     <IconGrip size={16} />
                   </button>
                   <button className="queue__pick" onClick={() => p.playAt(i)} title={t('now.playThis')}>
-                    <span className="queue__title">{track.title}</span>
+                    <span className="queue__titleline">
+                      <span className="queue__title">{track.title}</span>
+                      <LyricsBadge lyrics={track.lyrics} />
+                    </span>
                     <span className="muted queue__artist">{track.artist || t('common.unknownArtist')}</span>
                   </button>
                   <span className="mono muted queue__dur">{formatDuration(track.duration)}</span>

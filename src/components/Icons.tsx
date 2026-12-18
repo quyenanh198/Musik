@@ -238,3 +238,14 @@ export function IconUpload({ size = 18, ...props }: IconProps) {
   );
 }
 
+
+/** A microphone: the track has lyrics. */
+export function IconLyrics({ size = 16, ...props }: IconProps) {
+  return (
+    <svg {...defaultProps} width={size} height={size} {...props}>
+      <rect x="9" y="2" width="6" height="12" rx="3" />
+      <path d="M5 10a7 7 0 0 0 14 0" />
+      <path d="M12 17v5" />
+    </svg>
+  );
+}

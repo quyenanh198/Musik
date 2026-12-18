@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { Lyrics, Track } from '../../shared/types';
-import { activeLine, formatStamp, parseLrc, type LyricLine } from '../../shared/lrc';
+import { activeLine, approachOf, formatStamp, parseLrc, type LyricLine } from '../../shared/lrc';
 import { api } from '../api';
 import { useI18n } from '../I18nProvider';
 import { lyricsChanged, useLyricsRevision } from '../lyricsBus';
 import { usePlayer, usePlayerTime } from '../player/PlayerProvider';
 import { useToast } from '../toasts';
 import { useDialogFocus } from '../useDialogFocus';
+import { IconEdit } from './Icons';
 
 /** After the user scrolls the lyrics themselves, leave the scroll alone this long before following the song again. */
 const HANDS_OFF_MS = 4000;
@@ -16,13 +18,15 @@ const OFFSET_STEP_MS = 500;
  * Lyrics of the current track for the Now Playing sheet. Synced lyrics follow the song: the line being sung is
  * highlighted and kept in view, and a click on a line plays from there. Plain lyrics are shown as text.
  */
-export function LyricsPanel({ track }: { track: Track }) {
+export function LyricsPanel({ track, toolsSlot }: { track: Track; toolsSlot?: HTMLElement | null }) {
   const { t } = useI18n();
   const notify = useToast();
   const revision = useLyricsRevision(track.id);
   const [loaded, setLoaded] = useState<{ id: number; lyrics: Lyrics | null; error: string | null } | null>(null);
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
+  /** Whether the timing / search / edit controls are out. */
+  const [tuning, setTuning] = useState(false);
   /** The timing shift the user is adjusting; until they touch it, the stored one applies. */
   const [offset, setOffset] = useState<{ id: number; ms: number } | null>(null);
   const offsetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -75,6 +79,45 @@ export function LyricsPanel({ track }: { track: Track }) {
   const SOURCE_KEY = { embedded: 'lyrics.source.embedded', lrclib: 'lyrics.source.lrclib', manual: 'lyrics.source.manual' } as const;
   const source = lyrics && lyrics.source !== 'none' ? t(SOURCE_KEY[lyrics.source]) : null;
 
+  // Day to day only the source and an "Edit" switch show; the timing and search controls appear while editing.
+  const tools = lyrics && (
+    <div className={`lyrics__tools${tuning ? ' lyrics__tools--open' : ''}`}>
+      {source && !tuning && <span className="muted lyrics__source">{source}</span>}
+      {tuning && lines && (
+        <span className="lyrics__offset" role="group" aria-label={t('lyrics.offset', { s: (offsetMs / 1000).toFixed(1) })}>
+          {/* Big steps for a music-video rip whose intro pushes every line back by seconds. */}
+          <button className="btn btn--ghost" onClick={() => nudge(-10 * OFFSET_STEP_MS)} title={t('lyrics.earlier')}>
+            −5s
+          </button>
+          <button className="btn btn--ghost" onClick={() => nudge(-OFFSET_STEP_MS)} title={t('lyrics.earlier')}>
+            −0.5
+          </button>
+          <span className="mono lyrics__shift">{(offsetMs >= 0 ? '+' : '') + (offsetMs / 1000).toFixed(1)}s</span>
+          <button className="btn btn--ghost" onClick={() => nudge(OFFSET_STEP_MS)} title={t('lyrics.later')}>
+            +0.5
+          </button>
+          <button className="btn btn--ghost" onClick={() => nudge(10 * OFFSET_STEP_MS)} title={t('lyrics.later')}>
+            +5s
+          </button>
+        </span>
+      )}
+      {tuning && (
+        <>
+          <button className="btn btn--ghost" onClick={() => void searchAgain()} disabled={busy}>
+            {busy ? t('lyrics.loading') : t('lyrics.search')}
+          </button>
+          <button className="btn btn--ghost" onClick={() => setEditing(true)}>
+            {lyrics.synced || lyrics.plain ? t('lyrics.editText') : t('lyrics.add')}
+          </button>
+        </>
+      )}
+      <button className={`btn ${tuning ? '' : 'btn--ghost'} lyrics__toggle`} onClick={() => setTuning(!tuning)} aria-expanded={tuning}>
+        {!tuning && <IconEdit size={15} />}
+        {tuning ? t('lyrics.doneTools') : t('lyrics.editTools')}
+      </button>
+    </div>
+  );
+
   return (
     <div className="lyrics">
       {error ? (
@@ -92,35 +135,7 @@ export function LyricsPanel({ track }: { track: Track }) {
         <p className="muted lyrics__status">{t('lyrics.none')}</p>
       )}
 
-      {lyrics && (
-        <div className="lyrics__tools">
-          {source && <span className="muted lyrics__source">{source}</span>}
-          {lines && (
-            <span className="lyrics__offset" role="group" aria-label={t('lyrics.offset', { s: (offsetMs / 1000).toFixed(1) })}>
-              {/* Big steps for a music-video rip whose intro pushes every line back by seconds. */}
-              <button className="btn btn--ghost" onClick={() => nudge(-10 * OFFSET_STEP_MS)} title={t('lyrics.earlier')}>
-                −5s
-              </button>
-              <button className="btn btn--ghost" onClick={() => nudge(-OFFSET_STEP_MS)} title={t('lyrics.earlier')}>
-                −0.5
-              </button>
-              <span className="mono muted">{(offsetMs >= 0 ? '+' : '') + (offsetMs / 1000).toFixed(1)}s</span>
-              <button className="btn btn--ghost" onClick={() => nudge(OFFSET_STEP_MS)} title={t('lyrics.later')}>
-                +0.5
-              </button>
-              <button className="btn btn--ghost" onClick={() => nudge(10 * OFFSET_STEP_MS)} title={t('lyrics.later')}>
-                +5s
-              </button>
-            </span>
-          )}
-          <button className="btn btn--ghost" onClick={() => void searchAgain()} disabled={busy}>
-            {busy ? t('lyrics.loading') : t('lyrics.search')}
-          </button>
-          <button className="btn btn--ghost" onClick={() => setEditing(true)}>
-            {lyrics.synced || lyrics.plain ? t('lyrics.edit') : t('lyrics.add')}
-          </button>
-        </div>
-      )}
+      {tools && (toolsSlot ? createPortal(tools, toolsSlot) : tools)}
 
       {editing && lyrics && (
         <LyricsEditor
@@ -146,6 +161,7 @@ function SyncedLines({ lines, offsetMs }: { lines: LyricLine[]; offsetMs: number
   const { currentTime } = usePlayerTime();
   const shift = offsetMs / 1000;
   const active = activeLine(lines, currentTime - shift);
+  const approach = approachOf(lines, active, currentTime - shift);
   const listRef = useRef<HTMLOListElement>(null);
   const handsOffUntil = useRef(0);
 
@@ -161,8 +177,10 @@ function SyncedLines({ lines, offsetMs }: { lines: LyricLine[]; offsetMs: number
 
   return (
     <ol className="lyrics__lines" ref={listRef} onWheel={userScrolled} onTouchMove={userScrolled}>
-      {lines.map((line, i) => (
-        <li key={`${i}-${line.time}`} className={i === active ? 'lyrics__line lyrics__line--on' : i < active ? 'lyrics__line lyrics__line--past' : 'lyrics__line'}>
+      {lines.map((line, i) => {
+        const look = lineLook(i, active, approach);
+        return (
+        <li key={`${i}-${line.time}`} className={look.className} style={look.style}>
           <button
             type="button"
             onClick={() => {
@@ -175,9 +193,19 @@ function SyncedLines({ lines, offsetMs }: { lines: LyricLine[]; offsetMs: number
             {line.text || '♪'}
           </button>
         </li>
-      ))}
+        );
+      })}
     </ol>
   );
+}
+
+/** The class and fade variables of line `i` while line `active` is sung (see .lyrics__line in styles.css). */
+function lineLook(i: number, active: number, approach: number): { className: string; style: React.CSSProperties } {
+  const d = Math.min(Math.abs(i - active), 6);
+  const state = i === active ? ' lyrics__line--on' : i === active + 1 ? ' lyrics__line--next' : i === active - 1 ? ' lyrics__line--prev' : '';
+  const past = i < active ? ' lyrics__line--past' : '';
+  const style = { '--d': d, ...(i === active + 1 ? { '--p': approach.toFixed(2) } : {}) } as React.CSSProperties;
+  return { className: `lyrics__line${state}${past}`, style };
 }
 
 /**

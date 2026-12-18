@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activeLine, formatStamp, lrcToPlain, parseLrc } from '../shared/lrc';
+import { activeLine, approachOf, formatStamp, lrcToPlain, parseLrc } from '../shared/lrc';
 import { mainArtist, searchTitle, stripNoise, suggestFromTitle } from '../shared/titleParse';
 
 describe('parseLrc', () => {
@@ -52,5 +52,24 @@ describe('titles from YouTube', () => {
     expect(searchTitle('Mười Năm ft. Ngọc Linh (Lộn Xộn 3)')).toBe('Mười Năm');
     expect(mainArtist('Đen x Chi Pu x Lynk Lee')).toBe('Đen');
     expect(mainArtist('Đen ft. Ngọc Linh')).toBe('Đen');
+  });
+});
+
+describe('approachOf', () => {
+  const lines = [
+    { time: 10, text: 'a' },
+    { time: 20, text: 'b' },
+  ];
+  it('stays dark early in a line, then ramps to the next line', () => {
+    expect(approachOf(lines, 0, 12)).toBe(0);
+    expect(approachOf(lines, 0, 17)).toBeCloseTo(0.5);
+    expect(approachOf(lines, 0, 20)).toBe(1);
+  });
+  it('fades the first line in over the last seconds of the intro', () => {
+    expect(approachOf(lines, -1, 0)).toBe(0);
+    expect(approachOf(lines, -1, 10)).toBe(1);
+  });
+  it('has nothing to approach after the last line', () => {
+    expect(approachOf(lines, 1, 30)).toBe(0);
   });
 });
