@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api, formatDuration } from '../api';
+import { formatDuration } from '../api';
+import { coverOf } from '../art';
 import { useI18n } from '../I18nProvider';
 import { REPEAT_LABEL_KEY } from '../i18n';
 import { usePlayer } from '../player/PlayerProvider';
@@ -123,7 +124,7 @@ export function NowPlaying({ onClose }: { onClose: () => void }) {
     p.moveInQueue(index, index + delta);
   };
 
-  const cover = p.current ? api.coverUrl(p.current) : null;
+  const cover = p.current ? coverOf(p.current) : null;
 
   return (
     <div
@@ -155,7 +156,7 @@ export function NowPlaying({ onClose }: { onClose: () => void }) {
         <div
           className="sheet__backdrop"
           aria-hidden
-          style={{ backgroundImage: `url(${cover})` }}
+          style={{ backgroundImage: `url("${cover}")` }}
         />
       )}
       <button className="icon sheet__close" onClick={onClose} title={t('now.collapse')} aria-label={t('now.collapse')}>

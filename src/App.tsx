@@ -2,12 +2,17 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Playlist, Track } from '../shared/types';
 import { lyricsChanged } from './lyricsBus';
 import { api } from './api';
+import { coverOf } from './art';
+import { Backdrop } from './components/Backdrop';
 import { CloudSync } from './components/CloudSync';
 import { IconPlus } from './components/Icons';
+import { Glass } from './components/Glass';
 import { Library, type LoadStatus } from './components/Library';
+import { NavPills } from './components/NavPills';
 import { PlayerBar } from './components/PlayerBar';
 import { PlaylistView } from './components/PlaylistView';
 import type { CoverChange, TrackPatch } from './components/TrackList';
+import { Preferences } from './components/Preferences';
 import { UploadStatus } from './components/UploadStatus';
 import { useI18n } from './I18nProvider';
 import { LANGS, type Lang } from './i18n';
@@ -328,130 +333,141 @@ export function App() {
     }
   };
 
+  // Before anything plays, the newest track's cover stands in for the picture behind the glass.
+  const newest = tracks.reduce<Track | null>((best, x) => (!best || x.createdAt > best.createdAt ? x : best), null);
+  const backdropTrack = player.current ?? newest;
+  const backdropCover = backdropTrack ? coverOf(backdropTrack) : null;
+
   return (
-    <div className="app">
-      <nav className="sidebar" aria-label={t('nav.label')}>
-        <div className="brand">
-          <img className="brand__mark" src="/logo-mark.svg" alt="" />
-          <span>Musik</span>
-        </div>
-        <button
-          className={`nav ${view.kind === 'library' ? 'nav--active' : ''}`}
-          aria-current={view.kind === 'library' ? 'page' : undefined}
-          onClick={() => setView({ kind: 'library' })}
-        >
-          {t('nav.library')}
-        </button>
-        <div className="sidebar__heading">
-          <span>{t('nav.playlists')}</span>
+    <>
+      <Backdrop cover={backdropCover} />
+      <div className="app">
+        {/* A thick pane: a clear, bending rim with frosted glass inside it. */}
+        <Glass className="glass--rim" rim={26} bend={46} blur={1.5} />
+        <Glass className="glass--pane" rim={1} bend={0} blur={16} />
+        <nav className="topbar" aria-label={t('nav.label')}>
+          <Glass className="glass--bar" rim={18} bend={26} blur={12} />
+          <div className="brand">
+            <img className="brand__mark" src="/logo-mark.svg" alt="" />
+            <span>Musik</span>
+          </div>
+          <NavPills active={view.kind === 'library' ? 'library' : String(view.id)}>
+            <button
+              className="pill"
+              aria-current={view.kind === 'library' ? 'page' : undefined}
+              onClick={() => setView({ kind: 'library' })}
+            >
+              {t('nav.library')}
+            </button>
+            {playlists.map((pl) => (
+              <button
+                key={pl.id}
+                className="pill"
+                aria-current={view.kind === 'playlist' && view.id === pl.id ? 'page' : undefined}
+                onClick={() => setView({ kind: 'playlist', id: pl.id })}
+              >
+                <span className="pill__name">{pl.name}</span> <span className="pill__count">{pl.trackCount}</span>
+              </button>
+            ))}
+          </NavPills>
           {!LISTEN_ONLY && (
-            <button className="icon" onClick={() => setNewPlaylistName('')} title={t('playlist.new')} aria-label={t('playlist.new')}>
-              <IconPlus size={16} />
+            <button className="icon topbar__round" onClick={() => setNewPlaylistName('')} title={t('playlist.new')} aria-label={t('playlist.new')}>
+              <IconPlus size={18} />
             </button>
           )}
-        </div>
-        {newPlaylistName !== null && (
-          <form
-            className="inline-form sidebar__new"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void createPlaylist();
-            }}
-          >
-            <input
-              value={newPlaylistName}
-              onChange={(e) => setNewPlaylistName(e.target.value)}
-              onKeyDown={(e) => e.key === 'Escape' && setNewPlaylistName(null)}
-              placeholder={t('playlist.namePlaceholder')}
-              aria-label={t('playlist.newNameLabel')}
-              maxLength={200}
-              autoFocus
-            />
-            <button className="btn" type="submit" disabled={!newPlaylistName.trim()}>
-              {t('common.add')}
-            </button>
-          </form>
-        )}
-        {playlists.map((pl) => {
-          const active = view.kind === 'playlist' && view.id === pl.id;
-          return (
-            <button
-              key={pl.id}
-              className={`nav ${active ? 'nav--active' : ''}`}
-              aria-current={active ? 'page' : undefined}
-              onClick={() => setView({ kind: 'playlist', id: pl.id })}
+          <Preferences>
+            <label>
+              <span>{t('prefs.theme')}</span>
+              <select className="select" value={theme} onChange={(event) => setTheme(normalizeTheme(event.target.value))}>
+                <option value="system">{t('theme.system')}</option>
+                <option value="light">{t('theme.light')}</option>
+                <option value="dark">{t('theme.dark')}</option>
+              </select>
+            </label>
+            <label>
+              <span>{t('prefs.language')}</span>
+              <select className="select" value={lang} onChange={(event) => setLang(event.target.value as Lang)}>
+                {LANGS.map((code) => (
+                  <option key={code} value={code}>
+                    {LANGUAGE_NAMES[code]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {!LISTEN_ONLY && <CloudSync />}
+          </Preferences>
+        </nav>
+
+        <main className="main">
+          {newPlaylistName !== null && (
+            <form
+              className="inline-form new-playlist"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void createPlaylist();
+              }}
             >
-              {pl.name} <span className="muted">({pl.trackCount})</span>
-            </button>
-          );
-        })}
-        <div className="theme-picker">
-          {!LISTEN_ONLY && <CloudSync />}
-          <label>
-            <span>{t('prefs.theme')}</span>
-            <select value={theme} onChange={(event) => setTheme(normalizeTheme(event.target.value))} aria-label={t('prefs.theme')}>
-              <option value="system">{t('theme.system')}</option>
-              <option value="light">{t('theme.light')}</option>
-              <option value="dark">{t('theme.dark')}</option>
-            </select>
-          </label>
-          <label>
-            <span>{t('prefs.language')}</span>
-            <select value={lang} onChange={(event) => setLang(event.target.value as Lang)} aria-label={t('prefs.language')}>
-              {LANGS.map((code) => (
-                <option key={code} value={code}>
-                  {LANGUAGE_NAMES[code]}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-      </nav>
+              <input
+                value={newPlaylistName}
+                onChange={(e) => setNewPlaylistName(e.target.value)}
+                onKeyDown={(e) => e.key === 'Escape' && setNewPlaylistName(null)}
+                placeholder={t('playlist.namePlaceholder')}
+                aria-label={t('playlist.newNameLabel')}
+                maxLength={200}
+                autoFocus
+              />
+              <button className="btn" type="submit" disabled={!newPlaylistName.trim()}>
+                {t('common.add')}
+              </button>
+              <button className="btn btn--ghost" type="button" onClick={() => setNewPlaylistName(null)}>
+                {t('common.cancel')}
+              </button>
+            </form>
+          )}
+          <UploadStatus state={uploader.state} onDismiss={uploader.dismissFailures} />
+          {view.kind === 'library' ? (
+            <Library
+              tracks={tracks}
+              status={tracksStatus}
+              onRetry={retryTracks}
+              playlists={playlists}
+              onRefresh={refreshTracks}
+              canImport={canImport}
+              onUploadFiles={uploadFiles}
+              onAddToPlaylist={(pid, ts) => void addToPlaylist(pid, ts)}
+              onEdit={editTrack}
+              onEditMany={editMany}
+              onDelete={deleteTrack}
+              onDeleteMany={(ts) => void deleteMany(ts)}
+            />
+          ) : (
+            <PlaylistView
+              key={view.id}
+              id={view.id}
+              playlists={playlists}
+              library={tracks}
+              version={version}
+              onPlaylistsChanged={refreshPlaylists}
+              onTracksChanged={refreshTracks}
+              canImport={canImport}
+              onDeleted={() => setView({ kind: 'library' })}
+              onUploadFiles={uploadFiles}
+              onAddToPlaylist={addToPlaylist}
+              onEdit={editTrack}
+              onEditMany={editMany}
+              onDelete={deleteTrack}
+              onDeleteMany={(ts) => void deleteMany(ts)}
+            />
+          )}
+        </main>
 
-      <main className="main">
-        <UploadStatus state={uploader.state} onDismiss={uploader.dismissFailures} />
-        {view.kind === 'library' ? (
-          <Library
-            tracks={tracks}
-            status={tracksStatus}
-            onRetry={retryTracks}
-            playlists={playlists}
-            onRefresh={refreshTracks}
-            canImport={canImport}
-            onUploadFiles={uploadFiles}
-            onAddToPlaylist={(pid, ts) => void addToPlaylist(pid, ts)}
-            onEdit={editTrack}
-            onEditMany={editMany}
-            onDelete={deleteTrack}
-            onDeleteMany={(ts) => void deleteMany(ts)}
-          />
-        ) : (
-          <PlaylistView
-            key={view.id}
-            id={view.id}
-            playlists={playlists}
-            library={tracks}
-            version={version}
-            onPlaylistsChanged={refreshPlaylists}
-            onTracksChanged={refreshTracks}
-            canImport={canImport}
-            onDeleted={() => setView({ kind: 'library' })}
-            onUploadFiles={uploadFiles}
-            onAddToPlaylist={addToPlaylist}
-            onEdit={editTrack}
-            onEditMany={editMany}
-            onDelete={deleteTrack}
-            onDeleteMany={(ts) => void deleteMany(ts)}
-          />
+        <PlayerBar />
+        {dragging && (
+          <div className="dropzone" aria-hidden>
+            <div className="dropzone__box">{t('upload.drop')}</div>
+          </div>
         )}
-      </main>
-
-      <PlayerBar />
-      {dragging && (
-        <div className="dropzone" aria-hidden>
-          <div className="dropzone__box">{t('upload.drop')}</div>
-        </div>
-      )}
-    </div>
+      </div>
+    </>
   );
 }

@@ -16,6 +16,7 @@ import {
   IconShuffle,
 } from './Icons';
 import { ImportPicker } from './ImportPicker';
+import { RecentShelf } from './RecentShelf';
 import { TrackList, type CoverChange, type TrackPatch } from './TrackList';
 import { UploadButton } from './UploadButton';
 
@@ -140,16 +141,19 @@ export function Library({
           </button>
         </div>
       ) : (
-        <TrackList
-          tracks={visible}
-          playlists={playlists}
-          onAddToPlaylist={onAddToPlaylist}
-          onEdit={onEdit}
-          onEditMany={onEditMany}
-          onDelete={onDelete}
-          onDeleteMany={onDeleteMany}
-          emptyMessage={emptyMessage}
-        />
+        <>
+          {!query.trim() && <RecentShelf tracks={tracks} />}
+          <TrackList
+            tracks={visible}
+            playlists={playlists}
+            onAddToPlaylist={onAddToPlaylist}
+            onEdit={onEdit}
+            onEditMany={onEditMany}
+            onDelete={onDelete}
+            onDeleteMany={onDeleteMany}
+            emptyMessage={emptyMessage}
+          />
+        </>
       )}
     </section>
   );
