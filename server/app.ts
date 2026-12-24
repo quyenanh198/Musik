@@ -8,6 +8,8 @@ import { playlistsRouter } from './routes/playlists.js';
 import { importsRouter } from './routes/imports.js';
 import { createAudioExtractClient } from './audioextract.js';
 import { createLyricsService } from './lyrics.js';
+import { cloudRouter, createCloudSync } from './cloudSync.js';
+import type { R2Client } from './r2.js';
 
 export interface AppOptions {
   dbPath: string;
@@ -28,6 +30,8 @@ export interface AppOptions {
   lyricsMinGapMs?: number;
   /** Look lyrics up in the background for the whole library and for every track added (the server turns it on). */
   lyricsAuto?: boolean;
+  /** Bucket the listen-only site reads from; the library is mirrored to it when set. */
+  r2?: R2Client;
 }
 
 /**
@@ -49,9 +53,11 @@ export const CONTENT_SECURITY_POLICY = [
   "frame-ancestors 'none'",
 ].join('; ');
 
-export function createApp({ dbPath, uploadDir, staticDir, audioExtractUrl, audioExtractMaxBytes, audioExtractTimeoutMs, lyricsUrl, lyricsFetch, lyricsMinGapMs, lyricsAuto }: AppOptions) {
+export function createApp({ dbPath, uploadDir, staticDir, audioExtractUrl, audioExtractMaxBytes, audioExtractTimeoutMs, lyricsUrl, lyricsFetch, lyricsMinGapMs, lyricsAuto, r2 }: AppOptions) {
   mkdirSync(uploadDir, { recursive: true });
   const db = openDb(dbPath);
+
+  const cloud = createCloudSync(db, uploadDir, r2 ?? null);
 
   const app = express();
   app.disable('x-powered-by');
@@ -59,6 +65,7 @@ export function createApp({ dbPath, uploadDir, staticDir, audioExtractUrl, audio
   app.locals.close = () => {
     if (closed) return;
     closed = true;
+    cloud.stop();
     db.close();
   };
 
@@ -83,6 +90,8 @@ export function createApp({ dbPath, uploadDir, staticDir, audioExtractUrl, audio
   app.use('/api/tracks', tracksRouter(db, uploadDir, audioExtract, lyrics));
   app.use('/api/playlists', playlistsRouter(db));
   app.use('/api/import', importsRouter(db, uploadDir, { audioExtract, maxBytes: audioExtractMaxBytes, lyrics }));
+  app.use('/api/cloud', cloudRouter(cloud));
+  cloud.start();
   if (lyricsAuto) lyrics.startAuto();
   app.use('/api', (_req, res) => res.status(404).json({ error: 'Not found' }));
 

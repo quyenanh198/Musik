@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createApp } from './app.js';
+import { createR2Client } from './r2.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dataDir = process.env.MUSIK_DATA_DIR ?? path.join(root, 'data');
@@ -12,7 +13,15 @@ if (!Number.isInteger(port) || port < 0 || port > 65535) {
   process.exit(1);
 }
 
+/** The bucket behind the listen-only site; without all four settings the sync stays off. */
+const { R2_ENDPOINT, R2_BUCKET, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY } = process.env;
+const r2 =
+  R2_ENDPOINT && R2_BUCKET && R2_ACCESS_KEY_ID && R2_SECRET_ACCESS_KEY
+    ? createR2Client({ endpoint: R2_ENDPOINT, bucket: R2_BUCKET, accessKeyId: R2_ACCESS_KEY_ID, secretAccessKey: R2_SECRET_ACCESS_KEY })
+    : undefined;
+
 const app = createApp({
+  r2,
   dbPath: path.join(dataDir, 'musik.db'),
   uploadDir: path.join(dataDir, 'uploads'),
   staticDir: process.env.NODE_ENV === 'production' ? path.join(root, 'dist') : undefined,

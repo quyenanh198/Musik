@@ -3,6 +3,7 @@ import type { Playlist, PlaylistDetail, Track } from '../../shared/types';
 import { api, type ImportResult } from '../api';
 import { useI18n } from '../I18nProvider';
 import { describeImport } from '../importSummary';
+import { LISTEN_ONLY } from '../mode';
 import { usePlayer } from '../player/PlayerProvider';
 import { useToast } from '../toasts';
 import { useDialogFocus } from '../useDialogFocus';
@@ -171,27 +172,31 @@ export function PlaylistView({
           <button className="btn btn--ghost" onClick={() => player.shufflePlay(detail.tracks)} disabled={detail.tracks.length === 0}>
             <IconShuffle size={16} /> {t('library.shuffle')}
           </button>
-          <button className="btn btn--ghost" onClick={() => setPicking(true)}>
-            <IconPlus size={16} /> {t('playlist.addFromLibrary')}
-          </button>
-          <UploadButton onFiles={onUploadFiles} label={t('playlist.uploadHere')} />
-          {canImport && (
-            <button className="btn btn--ghost" onClick={() => setImporting(true)}>
-              <IconDownload size={16} /> {t('import.fromAudioExtract')}
-            </button>
+          {!LISTEN_ONLY && (
+            <>
+              <button className="btn btn--ghost" onClick={() => setPicking(true)}>
+                <IconPlus size={16} /> {t('playlist.addFromLibrary')}
+              </button>
+              <UploadButton onFiles={onUploadFiles} label={t('playlist.uploadHere')} />
+              {canImport && (
+                <button className="btn btn--ghost" onClick={() => setImporting(true)}>
+                  <IconDownload size={16} /> {t('import.fromAudioExtract')}
+                </button>
+              )}
+              <button
+                className="btn btn--ghost"
+                onClick={() => {
+                  setName(detail.name);
+                  setRenaming(true);
+                }}
+              >
+                {t('playlist.rename')}
+              </button>
+              <button className="btn btn--ghost" onClick={() => void remove()}>
+                {t('common.delete')}
+              </button>
+            </>
           )}
-          <button
-            className="btn btn--ghost"
-            onClick={() => {
-              setName(detail.name);
-              setRenaming(true);
-            }}
-          >
-            {t('playlist.rename')}
-          </button>
-          <button className="btn btn--ghost" onClick={() => void remove()}>
-            {t('common.delete')}
-          </button>
         </div>
       </header>
       {importing && <ImportPicker playlistId={id} playlistName={detail.name} onClose={() => setImporting(false)} onDone={afterImport} />}
@@ -218,7 +223,7 @@ export function PlaylistView({
         onRemove={(track) => void removeTracks([track])}
         onRemoveMany={(tracks) => void removeTracks(tracks)}
         onMove={(track, toIndex) => void move(track, toIndex)}
-        emptyMessage={t('playlist.empty')}
+        emptyMessage={t(LISTEN_ONLY ? 'library.emptyCloud' : 'playlist.empty')}
       />
     </section>
   );

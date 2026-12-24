@@ -565,3 +565,8 @@
   .vinyl__platter { animation: none; }
   .vinyl__disc { transition: none; }
 }
+
+/* ---- Cloud mirror status in the sidebar ---- */
+.cloud-sync { display: grid; gap: 6px; font-size: 12px; }
+.cloud-sync .btn { min-height: 36px; padding: 6px 13px; font-size: 13px; }
+@media (max-width: 800px) { .cloud-sync { display: none; } }

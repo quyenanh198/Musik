@@ -10,13 +10,16 @@
     "dev": "concurrently -k \"npm:dev:server\" \"npm:dev:client\"",
     "dev:server": "tsx watch server/index.ts",
     "dev:client": "vite",
-    "build": "tsc -p tsconfig.server.json --noEmit && tsc -p tsconfig.json --noEmit && vite build",
+    "build": "tsc -p tsconfig.server.json --noEmit && tsc -p tsconfig.json --noEmit && tsc -p cloud/tsconfig.json --noEmit && vite build",
+    "build:cloud": "tsc -p tsconfig.json --noEmit && tsc -p cloud/tsconfig.json --noEmit && vite build --mode cloud --outDir dist-cloud && cp cloud/_headers dist-cloud/_headers",
+    "deploy:cloud": "npm run build:cloud && npx wrangler@4 deploy -c cloud/wrangler.jsonc",
     "start": "NODE_ENV=production tsx server/index.ts",
     "test": "vitest run",
     "lint": "eslint .",
     "backup": "node scripts/backup.mjs"
   },
   "dependencies": {
+    "aws4fetch": "^1.0.20",
     "express": "^5.2.1",
     "multer": "^2.0.2",
     "music-metadata": "^11.9.0",
@@ -24,6 +27,7 @@
     "react-dom": "^19.2.0"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261217.1",
     "@eslint/js": "^10.0.1",
     "@types/express": "^5.0.3",
     "@types/multer": "^2.0.0",

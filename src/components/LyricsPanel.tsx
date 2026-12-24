@@ -5,6 +5,7 @@ import { activeLine, approachOf, formatStamp, parseLrc, type LyricLine } from '.
 import { api } from '../api';
 import { useI18n } from '../I18nProvider';
 import { lyricsChanged, useLyricsRevision } from '../lyricsBus';
+import { LISTEN_ONLY } from '../mode';
 import { usePlayer, usePlayerTime } from '../player/PlayerProvider';
 import { useToast } from '../toasts';
 import { useDialogFocus } from '../useDialogFocus';
@@ -111,10 +112,12 @@ export function LyricsPanel({ track, toolsSlot }: { track: Track; toolsSlot?: HT
           </button>
         </>
       )}
-      <button className={`btn ${tuning ? '' : 'btn--ghost'} lyrics__toggle`} onClick={() => setTuning(!tuning)} aria-expanded={tuning}>
-        {!tuning && <IconEdit size={15} />}
-        {tuning ? t('lyrics.doneTools') : t('lyrics.editTools')}
-      </button>
+      {!LISTEN_ONLY && (
+        <button className={`btn ${tuning ? '' : 'btn--ghost'} lyrics__toggle`} onClick={() => setTuning(!tuning)} aria-expanded={tuning}>
+          {!tuning && <IconEdit size={15} />}
+          {tuning ? t('lyrics.doneTools') : t('lyrics.editTools')}
+        </button>
+      )}
     </div>
   );
 
