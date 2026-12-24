@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Playlist, Track } from '../shared/types';
 import { lyricsChanged } from './lyricsBus';
 import { api } from './api';
+import { CloudSync } from './components/CloudSync';
 import { IconPlus } from './components/Icons';
 import { Library, type LoadStatus } from './components/Library';
 import { PlayerBar } from './components/PlayerBar';
@@ -10,6 +11,7 @@ import type { CoverChange, TrackPatch } from './components/TrackList';
 import { UploadStatus } from './components/UploadStatus';
 import { useI18n } from './I18nProvider';
 import { LANGS, type Lang } from './i18n';
+import { LISTEN_ONLY } from './mode';
 import { usePlayer } from './player/PlayerProvider';
 import { applyTheme, normalizeTheme, THEME_KEY, type ThemePreference } from './preferences';
 import { resolveShortcut, SEEK_STEP } from './shortcuts';
@@ -95,6 +97,7 @@ export function App() {
   useEffect(() => {
     refreshTracks();
     refreshPlaylists();
+    if (LISTEN_ONLY) return;
     api
       .importSources()
       .then((s) => setCanImport(s.audioextract))
@@ -126,6 +129,7 @@ export function App() {
 
   // Drop audio files anywhere on the page to upload them.
   useEffect(() => {
+    if (LISTEN_ONLY) return;
     let depth = 0;
     const carriesFiles = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes('Files');
     const onEnter = (e: DragEvent) => {
@@ -340,9 +344,11 @@ export function App() {
         </button>
         <div className="sidebar__heading">
           <span>{t('nav.playlists')}</span>
-          <button className="icon" onClick={() => setNewPlaylistName('')} title={t('playlist.new')} aria-label={t('playlist.new')}>
-            <IconPlus size={16} />
-          </button>
+          {!LISTEN_ONLY && (
+            <button className="icon" onClick={() => setNewPlaylistName('')} title={t('playlist.new')} aria-label={t('playlist.new')}>
+              <IconPlus size={16} />
+            </button>
+          )}
         </div>
         {newPlaylistName !== null && (
           <form
@@ -380,6 +386,7 @@ export function App() {
           );
         })}
         <div className="theme-picker">
+          {!LISTEN_ONLY && <CloudSync />}
           <label>
             <span>{t('prefs.theme')}</span>
             <select value={theme} onChange={(event) => setTheme(normalizeTheme(event.target.value))} aria-label={t('prefs.theme')}>

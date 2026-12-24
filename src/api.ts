@@ -1,3 +1,4 @@
+import type { CloudStatus } from '../shared/catalog';
 import type { Lyrics, Playlist, PlaylistDetail, Track } from '../shared/types';
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
@@ -101,6 +102,10 @@ export const api = {
   /** Put one track at `toIndex` (0 = first); returns the playlist in its new order. */
   moveInPlaylist: (playlistId: number, trackId: number, toIndex: number) =>
     request<PlaylistDetail>(`/api/playlists/${playlistId}/tracks/move`, json('POST', { trackId, toIndex })),
+
+  /** The mirror on Cloudflare: its state, and a sync right now. */
+  cloudStatus: () => request<CloudStatus>('/api/cloud'),
+  syncCloud: () => request<CloudStatus>('/api/cloud/sync', { method: 'POST' }),
 
   /** Which external sources the server can import from (AudioExtract results). */
   importSources: () => request<{ audioextract: boolean }>('/api/import/sources'),

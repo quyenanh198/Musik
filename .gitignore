@@ -1,5 +1,8 @@
 node_modules/
 dist/
+dist-cloud/
+.wrangler/
+.dev.vars
 data/
 *.log
 .DS_Store

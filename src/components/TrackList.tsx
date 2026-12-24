@@ -4,6 +4,7 @@ import type { Playlist, Track } from '../../shared/types';
 import { suggestFromTitle } from '../../shared/titleParse';
 import { api, formatDuration, type TrackPatch } from '../api';
 import { useI18n } from '../I18nProvider';
+import { LISTEN_ONLY } from '../mode';
 import { usePlayer } from '../player/PlayerProvider';
 import { useDialogFocus } from '../useDialogFocus';
 import { useLatest } from '../useLatest';
@@ -125,45 +126,49 @@ const TrackRow = memo(function TrackRow({ track, index, count, isCurrent, isPlay
       </td>
       <td className="tracks__dur mono muted">{formatDuration(track.duration)}</td>
       <td className="tracks__actions">
-        {playlists.length > 0 && (
-          <select
-            className="select select--sm"
-            value=""
-            title={t('list.addToPlaylist')}
-            aria-label={t('list.addToPlaylist')}
-            onChange={(e) => {
-              if (e.target.value) actions.add(Number(e.target.value), track);
-            }}
-          >
-            <option value="">{t('list.addToPlaylistShort')}</option>
-            {playlists.map((pl) => (
-              <option key={pl.id} value={pl.id}>
-                {pl.name}
-              </option>
-            ))}
-          </select>
-        )}
-        {canMove && (
+        {!LISTEN_ONLY && (
           <>
-            <button className="icon" onClick={() => actions.move(track, index - 1)} disabled={index === 0} title={t('list.moveUp')} aria-label={t('list.moveUpNamed', { title: track.title })}>
-              <IconArrowUp size={16} />
+            {playlists.length > 0 && (
+              <select
+                className="select select--sm"
+                value=""
+                title={t('list.addToPlaylist')}
+                aria-label={t('list.addToPlaylist')}
+                onChange={(e) => {
+                  if (e.target.value) actions.add(Number(e.target.value), track);
+                }}
+              >
+                <option value="">{t('list.addToPlaylistShort')}</option>
+                {playlists.map((pl) => (
+                  <option key={pl.id} value={pl.id}>
+                    {pl.name}
+                  </option>
+                ))}
+              </select>
+            )}
+            {canMove && (
+              <>
+                <button className="icon" onClick={() => actions.move(track, index - 1)} disabled={index === 0} title={t('list.moveUp')} aria-label={t('list.moveUpNamed', { title: track.title })}>
+                  <IconArrowUp size={16} />
+                </button>
+                <button className="icon" onClick={() => actions.move(track, index + 1)} disabled={index === count - 1} title={t('list.moveDown')} aria-label={t('list.moveDownNamed', { title: track.title })}>
+                  <IconArrowDown size={16} />
+                </button>
+              </>
+            )}
+            <button className="icon" onClick={() => actions.edit(track)} title={t('list.edit')} aria-label={t('list.editNamed', { title: track.title })}>
+              <IconEdit size={16} />
             </button>
-            <button className="icon" onClick={() => actions.move(track, index + 1)} disabled={index === count - 1} title={t('list.moveDown')} aria-label={t('list.moveDownNamed', { title: track.title })}>
-              <IconArrowDown size={16} />
+            {canRemove && (
+              <button className="icon" onClick={() => actions.remove(track)} title={t('list.removeFromPlaylist')} aria-label={t('list.removeFromPlaylist')}>
+                <IconClose size={16} />
+              </button>
+            )}
+            <button className="icon icon--danger" onClick={() => actions.del(track)} title={t('list.delete')} aria-label={t('list.deleteNamed', { title: track.title })}>
+              <IconTrash size={16} />
             </button>
           </>
         )}
-        <button className="icon" onClick={() => actions.edit(track)} title={t('list.edit')} aria-label={t('list.editNamed', { title: track.title })}>
-          <IconEdit size={16} />
-        </button>
-        {canRemove && (
-          <button className="icon" onClick={() => actions.remove(track)} title={t('list.removeFromPlaylist')} aria-label={t('list.removeFromPlaylist')}>
-            <IconClose size={16} />
-          </button>
-        )}
-        <button className="icon icon--danger" onClick={() => actions.del(track)} title={t('list.delete')} aria-label={t('list.deleteNamed', { title: track.title })}>
-          <IconTrash size={16} />
-        </button>
       </td>
     </tr>
   );
@@ -238,7 +243,7 @@ export function TrackList({
       {n > 0 && (
         <div className="batch" role="toolbar" aria-label={t('list.batch')}>
           <span className="batch__count">{t('list.selected', { n })}</span>
-          {playlists.length > 0 && (
+          {!LISTEN_ONLY && playlists.length > 0 && (
             <select
               className="select"
               value=""
@@ -259,17 +264,21 @@ export function TrackList({
           <button className="btn btn--ghost" onClick={() => player.playQueue(selectedTracks, 0)}>
             <IconPlay size={16} /> {t('list.playN', { n })}
           </button>
-          <button className={`btn btn--ghost${bulkEditing ? ' btn--on' : ''}`} onClick={() => setBulkEditing((v) => !v)}>
-            <IconEdit size={16} /> {t('list.editN', { n })}
-          </button>
-          {onRemoveMany && (
-            <button className="btn btn--ghost" onClick={() => onRemoveMany(selectedTracks)}>
-              <IconClose size={16} /> {t('list.removeN', { n })}
-            </button>
+          {!LISTEN_ONLY && (
+            <>
+              <button className={`btn btn--ghost${bulkEditing ? ' btn--on' : ''}`} onClick={() => setBulkEditing((v) => !v)}>
+                <IconEdit size={16} /> {t('list.editN', { n })}
+              </button>
+              {onRemoveMany && (
+                <button className="btn btn--ghost" onClick={() => onRemoveMany(selectedTracks)}>
+                  <IconClose size={16} /> {t('list.removeN', { n })}
+                </button>
+              )}
+              <button className="btn btn--ghost btn--danger" onClick={() => onDeleteMany(selectedTracks)}>
+                <IconTrash size={16} /> {t('list.deleteN', { n })}
+              </button>
+            </>
           )}
-          <button className="btn btn--ghost btn--danger" onClick={() => onDeleteMany(selectedTracks)}>
-            <IconTrash size={16} /> {t('list.deleteN', { n })}
-          </button>
           <button className="btn btn--ghost" onClick={clear}>
             {t('common.clear')}
           </button>

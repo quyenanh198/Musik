@@ -3,6 +3,7 @@ import type { Playlist, Track } from '../../shared/types';
 import type { ImportResult } from '../api';
 import { useI18n } from '../I18nProvider';
 import { describeImport } from '../importSummary';
+import { LISTEN_ONLY } from '../mode';
 import { usePlayer } from '../player/PlayerProvider';
 import { defaultDirection, parseSort, SORT_KEYS, SORT_STORAGE_KEY, sortTracks, type SortKey, type SortState } from '../sort';
 import { readStored, writeStored } from '../storage';
@@ -77,7 +78,7 @@ export function Library({
     notify(message, kind);
   };
 
-  const emptyMessage = tracks.length === 0 ? t('library.empty') : t('library.noMatches');
+  const emptyMessage = tracks.length === 0 ? t(LISTEN_ONLY ? 'library.emptyCloud' : 'library.empty') : t('library.noMatches');
 
   return (
     <section>
@@ -117,7 +118,7 @@ export function Library({
         <button className="btn btn--ghost" onClick={() => player.shufflePlay(visible)} disabled={visible.length === 0}>
           <IconShuffle size={16} /> {t('library.shuffle')}
         </button>
-        <UploadButton onFiles={onUploadFiles} />
+        {!LISTEN_ONLY && <UploadButton onFiles={onUploadFiles} />}
         {canImport && (
           <button className="btn btn--ghost" onClick={() => setImporting(true)}>
             <IconDownload size={16} /> {t('import.fromAudioExtract')}

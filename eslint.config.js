@@ -5,7 +5,7 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 export default defineConfig([
-  globalIgnores(['dist/', 'build/', 'data/', 'public/']),
+  globalIgnores(['dist/', 'dist-cloud/', '**/.wrangler/', 'build/', 'data/', 'public/']),
   js.configs.recommended,
   tseslint.configs.recommended,
   {

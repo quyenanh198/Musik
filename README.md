@@ -178,3 +178,24 @@ Restart the service only after all commands succeed. See [`HANDOFF.md`](HANDOFF.
 ## CI
 
 `.github/workflows/ci.yml` installs dependencies, then runs lint, tests, the production build and `npm audit` for shipped dependencies on every push and pull request, and uploads `dist/` as the `musik-dist` artifact. A second job checks that the Docker image builds.
+
+## Listening from Cloudflare
+
+The Mac stays the only place where the library is edited. When the four `R2_*` settings are present, the server mirrors
+the library to a Cloudflare R2 bucket, and a small Worker (`cloud/`) serves a listen-only copy of the app from it, so
+music plays while the Mac is off.
+
+- **Sync** (`server/cloudSync.ts`): on start, within a minute of any change, and on "Sync now" in the sidebar. Offline
+  it keeps retrying. Files are uploaded first and `catalog.json` last, so an interrupted sync never breaks the site.
+  Tracks deleted here are deleted there too; files that are only missing on disk are not.
+- **Site** (`cloud/worker.ts`): read-only, and it checks the Cloudflare Access token itself. With no Access settings it
+  answers 403 to everything.
+
+Set up once:
+
+1. Turn on R2 in the Cloudflare dashboard and create a private bucket named `musik`.
+2. Create an R2 API token, "Object Read & Write", for that bucket only. Give the server `R2_ENDPOINT`
+   (`https://<account id>.r2.cloudflarestorage.com`), `R2_BUCKET`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`.
+3. Add the site's hostname to a Cloudflare Access application **before** the site exists, then put the team address and
+   the application's AUD tag in `cloud/wrangler.jsonc` (`ACCESS_ISSUER`, `ACCESS_AUD`) and the hostname in `routes`.
+4. `npx wrangler@4 login`, then `npm run deploy:cloud`.

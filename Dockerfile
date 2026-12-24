@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# Musik — trình phát nhạc tự host, chạy trong hub Lazybutts tại musik.lazybutts.com.
+# Musik — trình phát nhạc tự host, chạy trong hub Lazybutts tại nhac.lazybutts.com.
 # Server Express 5 + SQLite có sẵn của Node (node:sqlite) phục vụ luôn bản build
 # React; dữ liệu (musik.db + uploads/) nằm ở volume /data trên Mac mini.
 FROM node:22-alpine AS build
