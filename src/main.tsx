@@ -5,6 +5,7 @@ import { I18nProvider } from './I18nProvider';
 import { PlayerProvider } from './player/PlayerProvider';
 import { ToastProvider } from './toasts';
 import './styles.css'; // global stylesheet
+import './glass.css'; // the glass look, on top of it
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { api, formatDuration } from '../api';
+import { formatDuration } from '../api';
+import { coverOf } from '../art';
 import { useI18n } from '../I18nProvider';
 import { REPEAT_LABEL_KEY } from '../i18n';
 import { usePlayer } from '../player/PlayerProvider';
@@ -16,6 +17,7 @@ import {
   IconVolume,
   IconVolumeMute,
 } from './Icons';
+import { Glass } from './Glass';
 import { NowPlaying } from './NowPlaying';
 import { SeekBar } from './SeekBar';
 
@@ -84,12 +86,13 @@ export function PlayerBar() {
     if (p.queue.length) setExpanded(true);
   };
 
-  const cover = p.current ? api.coverUrl(p.current) : null;
+  const cover = p.current ? coverOf(p.current) : null;
 
   return (
     <>
       {expanded && <NowPlaying onClose={() => setExpanded(false)} />}
       <footer className="player">
+        <Glass className="glass--bar" rim={20} bend={30} blur={12} />
         <div
           className={`player__now${p.queue.length ? ' player__now--opens' : ''}`}
           role={p.queue.length ? 'button' : undefined}

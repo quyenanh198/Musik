@@ -21,6 +21,7 @@ const en = {
   'nav.label': 'Main navigation',
   'nav.library': 'Library',
   'nav.playlists': 'Playlists',
+  'prefs.title': 'Settings',
   'prefs.theme': 'Theme',
   'prefs.language': 'Language',
   'theme.system': 'System',
@@ -37,6 +38,7 @@ const en = {
   'playlist.rename': 'Rename',
   'playlist.empty': 'This playlist is empty. Add tracks from the library or upload here.',
 
+  'library.recent': 'Recently added',
   'library.empty': 'No tracks yet. Upload some audio files to get started.',
   'library.noMatches': 'No matches.',
   'library.searchPlaceholder': 'Search title, artist, album…',
@@ -247,6 +249,7 @@ const vi: Record<MessageKey, string> = {
   'nav.label': 'Điều hướng chính',
   'nav.library': 'Thư viện',
   'nav.playlists': 'Danh sách phát',
+  'prefs.title': 'Cài đặt',
   'prefs.theme': 'Giao diện',
   'prefs.language': 'Ngôn ngữ',
   'theme.system': 'Theo hệ thống',
@@ -263,6 +266,7 @@ const vi: Record<MessageKey, string> = {
   'playlist.rename': 'Đổi tên',
   'playlist.empty': 'Danh sách phát này đang trống. Thêm bài từ thư viện hoặc tải lên tại đây.',
 
+  'library.recent': 'Mới thêm',
   'library.empty': 'Chưa có bài nào. Hãy tải lên vài tệp âm thanh để bắt đầu.',
   'library.noMatches': 'Không có kết quả.',
   'library.searchPlaceholder': 'Tìm theo tên bài, nghệ sĩ, album…',

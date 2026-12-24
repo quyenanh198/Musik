@@ -3,6 +3,7 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import type { Playlist, Track } from '../../shared/types';
 import { suggestFromTitle } from '../../shared/titleParse';
 import { api, formatDuration, type TrackPatch } from '../api';
+import { coverOf } from '../art';
 import { useI18n } from '../I18nProvider';
 import { LISTEN_ONLY } from '../mode';
 import { usePlayer } from '../player/PlayerProvider';
@@ -13,7 +14,6 @@ import {
   IconArrowUp,
   IconClose,
   IconEdit,
-  IconMusic,
   IconPlay,
   IconTrash,
 } from './Icons';
@@ -66,7 +66,6 @@ interface RowProps {
 
 const TrackRow = memo(function TrackRow({ track, index, count, isCurrent, isPlaying, selected, playlists, canRemove, canMove, actions }: RowProps) {
   const { t } = useI18n();
-  const cover = api.coverUrl(track);
   return (
     <tr
       className={`tracks__row${isCurrent ? ' tracks__row--current' : ''}${selected ? ' tracks__row--selected' : ''}`}
@@ -101,13 +100,7 @@ const TrackRow = memo(function TrackRow({ track, index, count, isCurrent, isPlay
       </td>
       <td>
         <div className="tracks__titlecell">
-          {cover ? (
-            <img className="tracks__cover" src={cover} alt="" loading="lazy" />
-          ) : (
-            <div className="tracks__cover tracks__cover--none" aria-hidden>
-              <IconMusic size={20} />
-            </div>
-          )}
+          <img className="tracks__cover" src={coverOf(track)} alt="" loading="lazy" />
           <div className="tracks__text">
             <div className="tracks__title">
               <span className="tracks__titletext">{track.title}</span>
